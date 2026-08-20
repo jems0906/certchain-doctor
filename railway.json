@@ -1,0 +1,24 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "services": [
+    {
+      "name": "backend",
+      "build": {
+        "builder": "DOCKERFILE",
+        "dockerfilePath": "backend/Dockerfile",
+        "dockerContext": "backend"
+      },
+      "deploy": {
+        "startCommand": "/app/certchain-doctor"
+      }
+    },
+    {
+      "name": "frontend",
+      "build": {
+        "builder": "DOCKERFILE",
+        "dockerfilePath": "frontend/Dockerfile",
+        "dockerContext": "frontend"
+      }
+    }
+  ]
+}

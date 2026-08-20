@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CertChain Doctor</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f172a;
+        --panel: #111827;
+        --muted: #9ca3af;
+        --accent: #7dd3fc;
+        --text: #e5e7eb;
+        --danger: #fca5a5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: linear-gradient(180deg, var(--bg), #111827);
+        color: var(--text);
+      }
+      .app-shell {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      .topbar { margin-bottom: 2rem; }
+      .eyebrow {
+        letter-spacing: 0.08rem;
+        color: var(--accent);
+        font-size: 0.72rem;
+        text-transform: uppercase;
+      }
+      .content-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 1.5rem;
+      }
+      .panel {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        border-radius: 16px;
+        padding: 1.25rem;
+      }
+      .bundle-grid { display: grid; gap: 1rem; }
+      .cert-box {
+        background: rgba(30, 41, 59, 0.95);
+        border-radius: 12px;
+        padding: 1rem;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.72rem;
+        color: #cbd5e1;
+      }
+      select {
+        width: 100%;
+        margin-top: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0.8rem;
+        border-radius: 10px;
+        border: 1px solid #475569;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .diagnosis-box {
+        background: rgba(14, 116, 144, 0.08);
+        border: 1px solid rgba(125, 211, 252, 0.4);
+        border-radius: 12px;
+        padding: 1rem;
+      }
+      .error { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <p class="eyebrow">Smallstep-style TLS troubleshooting lab</p>
+        <h1>CertChain Doctor</h1>
+      </header>
+
+      <main class="content-grid">
+        <section class="panel">
+          <h2>Certificate hierarchy</h2>
+          <div id="bundle"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Failure selector</h2>
+          <label for="failure-select">Choose a scenario</label>
+          <select id="failure-select">
+            <option value="expired_certificate">expired_certificate</option>
+            <option value="missing_intermediate">missing_intermediate</option>
+            <option value="wrong_san">wrong_san</option>
+            <option value="wrong_eku">wrong_eku</option>
+            <option value="untrusted_root">untrusted_root</option>
+            <option value="server_cert_used_as_client">server_cert_used_as_client</option>
+            <option value="client_cert_missing">client_cert_missing</option>
+            <option value="clock_skew">clock_skew</option>
+          </select>
+          <div id="diagnosis"></div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      async function fetchJSON(url, options) {
+        const response = await fetch(url, options)
+        if (!response.ok) {
+          throw new Error('Request failed')
+        }
+        return response.json()
+      }
+
+      async function renderBundle() {
+        const bundle = await fetchJSON('/api/generate')
+        const container = document.getElementById('bundle')
+        container.innerHTML = `
+          <div class="bundle-grid">
+            <div><strong>Root CN:</strong> ${bundle.rootCn}</div>
+            <div><strong>Intermediate CN:</strong> ${bundle.intermediateCn}</div>
+            <div class="cert-box">
+              <h3>Server cert</h3>
+              <pre>${bundle.serverCertPem.slice(0, 260)}...</pre>
+            </div>
+            <div class="cert-box">
+              <h3>Client cert</h3>
+              <pre>${bundle.clientCertPem.slice(0, 260)}...</pre>
+            </div>
+          </div>
+        `
+      }
+
+      async function renderDiagnosis(failureType) {
+        const diagnosis = await fetchJSON('/api/diagnose', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ failureType })
+        })
+
+        const container = document.getElementById('diagnosis')
+        container.innerHTML = `
+          <div class="diagnosis-box">
+            <h3>${diagnosis.title}</h3>
+            <p>${diagnosis.summary}</p>
+            <p>${diagnosis.explanation}</p>
+            <ul>${diagnosis.fixes.map((fix) => `<li>${fix}</li>`).join('')}</ul>
+            <h4>Commands</h4>
+            <ul>${diagnosis.commands.map((cmd) => `<li>${cmd}</li>`).join('')}</ul>
+          </div>
+        `
+      }
+
+      document.getElementById('failure-select').addEventListener('change', async (event) => {
+        await renderDiagnosis(event.target.value)
+      })
+
+      renderBundle().catch(() => {
+        document.getElementById('bundle').innerHTML = '<p class="error">Failed to generate bundle.</p>'
+      })
+      renderDiagnosis('expired_certificate').catch(() => {
+        document.getElementById('diagnosis').innerHTML = '<p class="error">Diagnosis unavailable.</p>'
+      })
+    </script>
+  </body>
+</html>
