@@ -60,7 +60,3 @@ Invoke-WebRequest -UseBasicParsing -Method Post -Headers @{ 'Content-Type'='appl
 This project is intentionally built for a portfolio demo and local lab reproduction. True inbound mutual TLS is best demonstrated in a dedicated Docker Compose or local Kubernetes lab because public load balancers often terminate TLS before the app receives it.
 
 > In this environment, the standard Vite/esbuild frontend install hit a Windows-specific EPERM issue, so the dashboard is served as a static page from the Go app to keep the project fully runnable and testable.
-
-## License
-
-MIT
